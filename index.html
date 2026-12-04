@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Student Records: BST vs Hash Table Visualizer</title>
+<style>
+:root{--bg:#eef7f5;--card:#fff;--tx:#12302d;--mu:#4f6b68;--bd:#cde3df;--ac:#0f8f84;--ok:#2b8a3e;--bad:#c92a2a;--vis:#f08c00;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0d1918;--card:#142524;--tx:#e3f1ef;--mu:#8fb0ac;--bd:#274240;--ac:#17a89b;--ok:#51cf66;--bad:#ff6b6b;--vis:#ffa94d}}
+:root[data-theme="dark"]{--bg:#0d1918;--card:#142524;--tx:#e3f1ef;--mu:#8fb0ac;--bd:#274240;--ac:#17a89b;--ok:#51cf66;--bad:#ff6b6b;--vis:#ffa94d}
+*{box-sizing:border-box}html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--bg);color:var(--tx);font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+main{max-width:1000px;margin:0 auto;padding:16px}
+h1{font-size:1.4rem;margin:.2em 0}h2{font-size:1.05rem;margin:0 0 10px}
+.sub{color:var(--mu);margin:0 0 14px}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:14px;margin-bottom:14px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px}
+label{font-size:.8rem;color:var(--mu);display:flex;flex-direction:column;gap:3px}
+input,select{padding:8px;border:1px solid var(--bd);border-radius:8px;background:var(--bg);color:var(--tx);font:inherit}
+.btns{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+button{padding:8px 14px;border:0;border-radius:8px;background:var(--ac);color:#fff;font:inherit;cursor:pointer}
+button.s{background:transparent;color:var(--tx);border:1px solid var(--bd)}
+button:disabled{opacity:.5}
+#msg{margin:10px 0 0;font-weight:600;min-height:1.5em}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:14px}
+.scroll{overflow-x:auto}
+.stats{color:var(--mu);font-size:.85rem;margin-bottom:6px}
+svg text{font:600 12px system-ui,sans-serif}
+.n circle{fill:var(--card);stroke:var(--ac);stroke-width:2}.n text{fill:var(--tx)}
+.n.vis circle{fill:var(--vis);stroke:var(--vis)}.n.found circle{fill:var(--ok);stroke:var(--ok)}
+.n.vis text,.n.found text{fill:#fff}
+.e{stroke:var(--bd);stroke-width:2}
+.row{display:flex;gap:6px;align-items:center;margin:4px 0}
+.bk{width:46px;font-weight:600;color:var(--mu);font-size:.85rem}
+.chip{padding:3px 9px;border:1px solid var(--ac);border-radius:14px;font-size:.85rem}
+.chip.vis{background:var(--vis);border-color:var(--vis);color:#fff}.chip.found{background:var(--ok);border-color:var(--ok);color:#fff}
+table{border-collapse:collapse;width:100%;font-size:.88rem}
+th,td{border:1px solid var(--bd);padding:6px 8px;text-align:left}th{background:var(--bg)}
+.hl{color:var(--bad);font-weight:600}.gd{color:var(--ok);font-weight:600}
+.note{color:var(--mu);font-size:.85rem;margin:8px 0 0}
+</style>
+</head>
+<body>
+<main>
+<h1>University Student Records: BST vs Hash Table</h1>
+<p class="sub">Every operation runs on both structures at once, so you can compare the steps they take.</p>
+
+<section class="card">
+<h2>Student record</h2>
+<div class="grid">
+<label>Roll number<input id="roll" type="number" min="1" placeholder="e.g. 50"></label>
+<label>Name<input id="name" placeholder="e.g. Rahul"></label>
+<label>Course<input id="course" placeholder="e.g. MCA"></label>
+<label>Marks<input id="marks" type="number" min="0" max="100" step="0.01" placeholder="e.g. 85"></label>
+<label>Hash buckets (m)<select id="m"><option>5</option><option selected>7</option><option>11</option></select></label>
+</div>
+<div class="btns">
+<button id="bi">Insert</button><button id="bs">Search</button><button id="bd">Delete</button>
+<button class="s" id="sample">Load sample</button><button class="s" id="seq">Sequential demo (1–7)</button>
+<button class="s" id="bal">Rebalance BST</button><button class="s" id="rst">Reset</button>
+</div>
+<p id="msg" role="status">Insert a record, or load the sample.</p>
+</section>
+
+<div class="two">
+<section class="card"><h2>Binary Search Tree</h2><div class="stats" id="bstats"></div><div class="scroll" id="tree"></div></section>
+<section class="card"><h2>Hash table (chaining, h = roll mod m)</h2><div class="stats" id="hstats"></div><div id="hash"></div></section>
+</div>
+
+<section class="card"><h2>Records in ascending roll order (BST inorder)</h2>
+<div class="scroll"><table><thead><tr><th>Roll</th><th>Name</th><th>Course</th><th>Marks</th></tr></thead><tbody id="rows"></tbody></table></div>
+<p class="note">Preorder: <span id="pre">—</span><br>Postorder: <span id="post">—</span></p>
+<p class="note" id="sortnote"></p></section>
+
+<section class="card"><h2>Benchmark: measured steps</h2>
+<div class="btns" style="margin-top:0;align-items:end"><label>Records (n)<input id="n" type="number" min="10" max="2000" value="500"></label><button id="run">Run benchmark</button></div>
+<div class="scroll"><table style="margin-top:10px"><thead><tr><th>Scenario</th><th>BST avg search steps</th><th>BST height</th><th>Hash avg probes</th><th>Hash longest chain</th></tr></thead><tbody id="bres"><tr><td colspan="5">Press Run benchmark.</td></tr></tbody></table></div>
+<p class="note">Hash uses m = n buckets here. Scenario B (sequential rolls) skews the BST. Scenario C (all rolls multiples of m) piles every key into one chain.</p></section>
+
+<section class="card"><h2>Time complexity (Big-O)</h2>
+<div class="scroll"><table><thead><tr><th>Operation</th><th>BST best</th><th>BST average</th><th>BST worst</th><th>Hash best</th><th>Hash average</th><th>Hash worst</th></tr></thead><tbody>
+<tr><td>Search</td><td>O(1)</td><td>O(log n)</td><td class="hl">O(n)</td><td>O(1)</td><td class="gd">O(1)</td><td class="hl">O(n)</td></tr>
+<tr><td>Insert</td><td>O(1)</td><td>O(log n)</td><td class="hl">O(n)</td><td>O(1)</td><td class="gd">O(1)</td><td class="hl">O(n)</td></tr>
+<tr><td>Delete</td><td>O(1)</td><td>O(log n)</td><td class="hl">O(n)</td><td>O(1)</td><td class="gd">O(1)</td><td class="hl">O(n)</td></tr>
+<tr><td>Sorted display</td><td class="gd">O(n)</td><td class="gd">O(n)</td><td class="gd">O(n)</td><td>O(n log n)</td><td>O(n log n)</td><td>O(n log n)</td></tr>
+<tr><td>Range query</td><td>O(log n + k)</td><td>O(log n + k)</td><td>O(n)</td><td>O(n)</td><td>O(n)</td><td>O(n)</td></tr>
+</tbody></table></div></section>
+
+<section class="card"><h2>Space complexity (Big-O)</h2>
+<div class="scroll"><table><thead><tr><th>Structure</th><th>Space</th><th>Extra overhead</th></tr></thead><tbody>
+<tr><td>BST</td><td>O(n)</td><td>Two child pointers per node. Recursive operations use O(h) stack, O(log n) balanced, O(n) skewed.</td></tr>
+<tr><td>Hash table (chaining)</td><td>O(n + m)</td><td>Bucket array plus a next pointer per chain node. Resizing needs O(n) temporary space.</td></tr>
+</tbody></table></div>
+<p class="note"><b>Recommendation:</b> use a BST, ideally self-balancing (AVL or Red-Black). Sorted display and range queries are core needs here, and balancing guarantees O(log n) in the worst case.</p></section>
+</main>
+
+<script>
+(function(){
+var $=function(i){return document.getElementById(i)};
+var root=null,size=0,buckets=[],M=7,hl={},timers=[];
+function mk(r,n,c,m){return{roll:r,name:n,course:c,marks:m,l:null,r:null}}
+function bInsert(rec){var p=[],c=root;if(!root){root=mk(rec.roll,rec.name,rec.course,rec.marks);size++;return{ok:true,path:[rec.roll]}}
+while(c){p.push(c.roll);if(rec.roll===c.roll)return{ok:false,path:p};c=rec.roll<c.roll?c.l:c.r}
+var par=find(p[p.length-1]),n=mk(rec.roll,rec.name,rec.course,rec.marks);
+if(rec.roll<par.roll)par.l=n;else par.r=n;size++;p.push(rec.roll);return{ok:true,path:p}}
+function find(k){var c=root;while(c&&c.roll!==k)c=k<c.roll?c.l:c.r;return c}
+function bSearch(k){var c=root,p=[];while(c){p.push(c.roll);if(c.roll===k)return{node:c,path:p};c=k<c.roll?c.l:c.r}return{node:null,path:p}}
+function minN(n){while(n.l)n=n.l;return n}
+function del(n,k){if(!n)return null;if(k<n.roll)n.l=del(n.l,k);else if(k>n.roll)n.r=del(n.r,k);else{
+if(!n.l)return n.r;if(!n.r)return n.l;var s=minN(n.r);n.roll=s.roll;n.name=s.name;n.course=s.course;n.marks=s.marks;n.r=del(n.r,s.roll)}return n}
+function walk(n,o,t){if(!n)return;if(t==='pre')o.push(n);walk(n.l,o,t);if(t==='in')o.push(n);walk(n.r,o,t);if(t==='post')o.push(n)}
+function list(t){var o=[];walk(root,o,t);return o}
+function height(n){return n?1+Math.max(height(n.l),height(n.r)):0}
+function hIndex(k){return k%M}
+function hInsert(rec){var b=buckets[hIndex(rec.roll)];for(var i=0;i<b.length;i++)if(b[i].roll===rec.roll)return{ok:false,steps:i+1};b.push(rec);return{ok:true,steps:b.length}}
+function hSearch(k){var b=buckets[hIndex(k)];for(var i=0;i<b.length;i++)if(b[i].roll===k)return{rec:b[i],steps:i+1};return{rec:null,steps:b.length||1}}
+function hDelete(k){var b=buckets[hIndex(k)];for(var i=0;i<b.length;i++)if(b[i].roll===k){b.splice(i,1);return}}
+function initHash(){M=+$('m').value;buckets=[];for(var i=0;i<M;i++)buckets.push([]);list('in').forEach(function(n){buckets[hIndex(n.roll)].push({roll:n.roll,name:n.name,course:n.course,marks:n.marks})})}
+function say(t,c){var m=$('msg');m.textContent=t;m.style.color=c||'var(--tx)'}
+function clearT(){timers.forEach(clearTimeout);timers=[];hl={}}
+function animate(path,state,done){clearT();draw();path.forEach(function(r,i){timers.push(setTimeout(function(){hl[r]=(i===path.length-1&&state)?state:'vis';draw()},i*350))});if(done)timers.push(setTimeout(done,path.length*350))}
+function draw(){
+var n=0,all=[];(function lay(x,d){if(!x)return;lay(x.l,d+1);x.x=n++;x.d=d;all.push(x);lay(x.r,d+1)})(root,0);
+var h=height(root),W=Math.max(n*44+20,300),H=Math.max(h*58+20,90);
+if(!root){$('tree').innerHTML='<p class="note">Tree is empty.</p>'}else{
+var s='<svg width="'+W+'" height="'+H+'" viewBox="0 0 '+W+' '+H+'">';
+all.forEach(function(x){[x.l,x.r].forEach(function(c){if(c)s+='<line class="e" x1="'+(x.x*44+30)+'" y1="'+(x.d*58+24)+'" x2="'+(c.x*44+30)+'" y2="'+(c.d*58+24)+'"/>'})});
+all.forEach(function(x){s+='<g class="n '+(hl[x.roll]||'')+'"><circle cx="'+(x.x*44+30)+'" cy="'+(x.d*58+24)+'" r="18"/><text x="'+(x.x*44+30)+'" y="'+(x.d*58+28)+'" text-anchor="middle">'+x.roll+'</text></g>'});
+$('tree').innerHTML=s+'</svg>'}
+var lo=Math.ceil(Math.log(size+1)/Math.LN2);
+$('bstats').textContent='Nodes: '+size+' · Height: '+h+' · Best possible height: '+(size?lo:0)+(h>lo+1?' · skewed':'');
+var hs='';buckets.forEach(function(b,i){hs+='<div class="row"><span class="bk">['+i+']</span>'+b.map(function(r){return'<span class="chip '+(hl['h'+r.roll]||'')+'">'+r.roll+'</span>'}).join('')+'</div>'});
+$('hash').innerHTML=hs;
+var longest=Math.max.apply(null,buckets.map(function(b){return b.length}));
+$('hstats').textContent='Records: '+size+' · Load factor: '+(size/M).toFixed(2)+' · Longest chain: '+longest;
+var ino=list('in');$('rows').innerHTML=ino.length?ino.map(function(r){return'<tr><td>'+r.roll+'</td><td>'+esc(r.name)+'</td><td>'+esc(r.course)+'</td><td>'+r.marks+'</td></tr>'}).join(''):'<tr><td colspan="4">No records.</td></tr>';
+$('pre').textContent=list('pre').map(function(r){return r.roll}).join(', ')||'—';
+$('post').textContent=list('post').map(function(r){return r.roll}).join(', ')||'—';
+$('sortnote').textContent='Sorted output: BST needs one O(n) traversal ('+size+' visits). Hash needs a sort, about n·log₂n ≈ '+Math.round(size*(size>1?Math.log(size)/Math.LN2:0))+' comparisons.'}
+function esc(s){return String(s).replace(/[&<>]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;'}[c]})}
+function getRoll(){var v=parseInt($('roll').value,10);if(!(v>0)){say('Enter a valid roll number.','var(--bad)');return null}return v}
+function hmark(k,s){hl['h'+k]=s}
+$('bi').onclick=function(){var k=getRoll();if(!k)return;var name=$('name').value.trim()||'Student '+k,c=$('course').value.trim()||'MCA',mk_=parseFloat($('marks').value);if(isNaN(mk_))mk_=0;
+var rec={roll:k,name:name,course:c,marks:mk_},b=bInsert(rec);
+if(!b.ok){animate(b.path,'found');say('Roll '+k+' already exists. Duplicate rejected.','var(--bad)');return}
+var h=hInsert({roll:k,name:name,course:c,marks:mk_});
+animate(b.path,'found',function(){hmark(k,'found');draw()});
+say('Inserted '+k+'. BST: '+b.path.length+' comparisons · Hash: '+h.steps+' probe(s) in bucket ['+hIndex(k)+'].','var(--ok)')};
+$('bs').onclick=function(){var k=getRoll();if(!k)return;var b=bSearch(k),h=hSearch(k);
+animate(b.path,b.node?'found':'',function(){if(h.rec)hmark(k,'found');else buckets[hIndex(k)].forEach(function(r){hmark(r.roll,'vis')});draw()});
+say((b.node?'Found: '+b.node.name+', '+b.node.course+', marks '+b.node.marks+'. ':'Roll '+k+' not found. ')+'BST: '+b.path.length+' comparisons · Hash: '+h.steps+' probe(s).',b.node?'var(--ok)':'var(--bad)')};
+$('bd').onclick=function(){var k=getRoll();if(!k)return;var b=bSearch(k);if(!b.node){animate(b.path,'');say('Roll '+k+' not found, nothing deleted.','var(--bad)');return}
+animate(b.path,'found',function(){root=del(root,k);size--;hDelete(k);clearT();draw();say('Deleted '+k+'. BST used '+b.path.length+' comparisons to locate it.','var(--ok)')})};
+function load(arr){clearT();root=null;size=0;initHash();arr.forEach(function(a){var r={roll:a[0],name:a[1],course:a[2],marks:a[3]};bInsert(r);hInsert(r)});draw()}
+$('sample').onclick=function(){load([[50,'Rahul','MCA',85],[30,'Asha','MCA',78],[70,'Kiran','BCA',91],[20,'Meera','BCA',66],[40,'Ravi','MCA',72],[60,'Sana','MBA',88],[80,'Dev','MBA',59]]);say('Loaded a balanced sample: height 3.')};
+$('seq').onclick=function(){load([1,2,3,4,5,6,7].map(function(i){return[i,'Student '+i,'MCA',50+i*5]}));say('Sequential rolls: the BST became a chain (height 7), the worst case O(n).','var(--bad)')};
+$('bal').onclick=function(){var a=list('in');function b(l,h){if(l>h)return null;var m=(l+h)>>1,n=mk(a[m].roll,a[m].name,a[m].course,a[m].marks);n.l=b(l,m-1);n.r=b(m+1,h);return n}
+root=b(0,a.length-1);clearT();draw();say('Rebuilt as a balanced tree. Height is now '+height(root)+'. AVL and Red-Black trees do this automatically.','var(--ok)')};
+$('rst').onclick=function(){root=null;size=0;initHash();clearT();draw();say('Reset.')};
+$('m').onchange=function(){initHash();clearT();draw()};
+function bench(){var n=Math.max(10,Math.min(2000,+$('n').value||500)),m=n,out='';
+function sc(label,keys){var r=null,sum=0,hh=0,i,c,d,bk={};
+for(i=0;i<keys.length;i++){var k=keys[i];if(!r){r={k:k,l:null,r:null};sum+=1;hh=1;continue}c=r;d=1;while(1){d++;if(k<c.k){if(!c.l){c.l={k:k,l:null,r:null};break}c=c.l}else{if(!c.r){c.r={k:k,l:null,r:null};break}c=c.r}}sum+=d;if(d>hh)hh=d}
+var hs=0,mx=0;keys.forEach(function(k){var b=k%m;bk[b]=(bk[b]||0)+1;hs+=bk[b];if(bk[b]>mx)mx=bk[b]});
+return'<tr><td>'+label+'</td><td>'+(sum/keys.length).toFixed(1)+'</td><td>'+hh+'</td><td>'+(hs/keys.length).toFixed(1)+'</td><td>'+mx+'</td></tr>'}
+function shuf(a){for(var i=a.length-1;i>0;i--){var j=Math.floor(Math.random()*(i+1)),t=a[i];a[i]=a[j];a[j]=t}return a}
+var A=[],B=[],C=[],i;for(i=1;i<=n;i++){A.push(i*7+Math.floor(Math.random()*7));B.push(i);C.push(i*m)}
+A=shuf(Array.from(new Set(A)));C=shuf(C);
+$('bres').innerHTML=sc('A: random rolls',A)+sc('B: sequential rolls 1..n',B)+sc('C: colliding rolls (multiples of m)',C)}
+$('run').onclick=bench;
+initHash();draw();
+})();
+</script>
+</body>
+</html>
